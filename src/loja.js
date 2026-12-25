@@ -57,6 +57,7 @@ export class Loja extends DurableObject {
       CREATE TABLE IF NOT EXISTS pedacos (orc TEXT NOT NULL, n INTEGER NOT NULL, p INTEGER NOT NULL, dados BLOB NOT NULL, PRIMARY KEY (orc, n, p));
       CREATE TABLE IF NOT EXISTS tabela (chave TEXT PRIMARY KEY, descricao TEXT NOT NULL, valor REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS veiculos (id TEXT PRIMARY KEY, dados TEXT NOT NULL, atualizado TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS aparelhos (disp TEXT NOT NULL, papel TEXT NOT NULL, nome TEXT NOT NULL, criado TEXT NOT NULL, visto TEXT NOT NULL, estado TEXT NOT NULL, PRIMARY KEY (disp, papel));
       CREATE TABLE IF NOT EXISTS avisos (endpoint TEXT PRIMARY KEY, papel TEXT NOT NULL, disp TEXT NOT NULL);
     `);
   }
@@ -91,6 +92,50 @@ export class Loja extends DurableObject {
   /* Chamado pelo worker para conferir o código do funcionário */
   conferirEquipe(segredo) { return segredo === this.segredoEquipe(); }
 
+  /*
+   * Confere se o aparelho cabe no plano: 1 do dono e "limite" da equipe. Aparelho novo ocupa a vaga livre sozinho.
+   * Devolve 'ok', 'cheio' ou 'fora' (o dono tirou este aparelho). "trocar": o dono passa a usar este aparelho e o outro sai.
+   */
+  entrar(papel, disp, nome, limite, trocar = false) {
+    const agora = new Date().toISOString(), max = papel === 'dono' ? 1 : limite;
+    nome = str(nome, 60);
+    return this.ctx.storage.transactionSync(() => {
+      if (this.ler('limite') !== limite) { this.gravar('limite', limite); this.mudou(); }
+      if (trocar) {
+        this.sql.exec("DELETE FROM aparelhos WHERE papel = 'dono' AND disp != ?", disp);
+        this.sql.exec("DELETE FROM avisos WHERE papel = 'dono' AND disp != ?", disp);
+      }
+      const eu = this.um('SELECT * FROM aparelhos WHERE disp = ? AND papel = ?', disp, papel);
+      if (eu?.estado === 'fora') return 'fora';
+      const ativos = this.linhas("SELECT disp FROM aparelhos WHERE papel = ? AND estado = 'ativo' ORDER BY criado, rowid", papel);
+      if (eu) {
+        if (ativos.findIndex(a => a.disp === disp) >= max) return 'cheio'; // o plano diminuiu: ficam os mais antigos
+        const outroNome = nome && nome !== eu.nome;
+        if (outroNome || Date.now() - Date.parse(eu.visto) > 3600000) {
+          this.sql.exec('UPDATE aparelhos SET visto = ?, nome = ? WHERE disp = ? AND papel = ?', agora, nome || eu.nome, disp, papel);
+          this.mudou();
+        }
+        return 'ok';
+      }
+      if (ativos.length >= max) return 'cheio';
+      this.sql.exec("INSERT INTO aparelhos (disp, papel, nome, criado, visto, estado) VALUES (?, ?, ?, ?, ?, 'ativo')", disp, papel, nome, agora, agora);
+      this.mudou();
+      return 'ok';
+    });
+  }
+  mudarAparelho(b) {
+    const disp = str(b.disp, 40);
+    if (!this.um("SELECT 1 AS x FROM aparelhos WHERE disp = ? AND papel = 'equipe'", disp)) throw new Falha(404, 'Aparelho não encontrado.');
+    if (b.liberar) {
+      if (this.um("SELECT COUNT(*) AS n FROM aparelhos WHERE papel = 'equipe' AND estado = 'ativo'").n >= this.ler('limite', 1)) throw new Falha(409, 'Todos os celulares do plano estão em uso. Tire um da lista antes.');
+      this.sql.exec("UPDATE aparelhos SET estado = 'ativo', criado = ? WHERE disp = ? AND papel = 'equipe'", new Date().toISOString(), disp);
+    } else {
+      this.sql.exec("UPDATE aparelhos SET estado = 'fora' WHERE disp = ? AND papel = 'equipe'", disp);
+      this.sql.exec("DELETE FROM avisos WHERE disp = ? AND papel = 'equipe'", disp);
+    }
+    this.mudou();
+  }
+
   /* ---------- rotas ---------- */
   async fetch(req) {
     const url = new URL(req.url);
@@ -122,7 +167,8 @@ export class Loja extends DurableObject {
     if (p === '/tabela') return m === 'GET' ? this.tabela() : m === 'PUT' ? this.gravarTabela(await this.corpo(req), papel) : this.nada();
     if (m === 'PUT' && p === '/oficina') return this.gravarOficina(await this.corpo(req), papel);
     if (p === '/veiculos') return m === 'GET' ? this.veiculos() : m === 'PUT' ? this.gravarVeiculos(await this.corpo(req)) : this.nada();
-    if (m === 'POST' && p === '/novo-codigo') { this.soDono(papel); this.gravar('equipe', `${sorteio(4)}-${sorteio(4)}`); this.sql.exec("DELETE FROM avisos WHERE papel = 'equipe'"); this.mudou(); return { equipe: this.segredoEquipe() }; }
+    if (m === 'POST' && p === '/novo-codigo') { this.soDono(papel); this.gravar('equipe', `${sorteio(4)}-${sorteio(4)}`); this.sql.exec("DELETE FROM avisos WHERE papel = 'equipe'"); this.sql.exec("DELETE FROM aparelhos WHERE papel = 'equipe'"); this.mudou(); return { equipe: this.segredoEquipe() }; }
+    if (m === 'POST' && p === '/aparelho') { this.soDono(papel); return this.mudarAparelho(await this.corpo(req)); }
     if (m === 'POST' && p === '/avisos') return this.gravarAviso(await this.corpo(req), papel);
     if ((x = p.match(/^\/orc\/([\w-]{8,60})$/))) {
       if (m === 'GET') return this.orcamento(x[1]);
@@ -149,7 +195,8 @@ export class Loja extends DurableObject {
       FROM orcs ORDER BY atualizado DESC LIMIT 500`).map(o => ({ ...o, videos: videos[o.id] || 0 }));
     return {
       rev, papel, vapid, orcs, oficina: this.dadosOficina(), revTabela: this.ler('revTabela', 0), revVeiculos: this.ler('revVeiculos', 0),
-      ...(papel === 'dono' ? { oficinaCodigo, equipe: this.segredoEquipe(), proximo: this.proximoNumero() } : {}),
+      ...(papel === 'dono' ? { oficinaCodigo, equipe: this.segredoEquipe(), proximo: this.proximoNumero(), limite: this.ler('limite', 1),
+        aparelhos: this.linhas("SELECT disp, nome, visto, estado FROM aparelhos WHERE papel = 'equipe' ORDER BY estado, criado, rowid") } : {}),
     };
   }
   resumo(url) {

@@ -75,6 +75,7 @@ async function sincronizar(){
     subirVideos();
   }catch(e){
     if(e.status===403){definirModo('local');desenhar()}
+    else if(e.status===402)pedirEntrada(e.message);
     else if(e.status===401)pedirEntrada('Este código não vale mais. Peça um link novo ao dono da oficina.');
     else if(nuvem())$('sinal').textContent=e.status===0?'Sem internet':'Servidor indisponível';
   }
@@ -102,6 +103,7 @@ $('fEntrada').onsubmit=async e=>{
   b.disabled=true;$('entErro').textContent='';
   try{
     if(!/^AIZA/.test(cod)){
+      cfg.func=$('entNome').value.trim(); // o nome vai junto, para o dono reconhecer o aparelho
       const r=await api('/ping',{codigo:cod});
       if(r.papel==='dono')throw new Error('Este é o código do dono. Ele é usado no app do dono, em '+location.host+'/dono/');
       if(r.papel==='equipe'&&cfg.key!==cod){est=null;S.set('estado',null);S.set('semeado',false);S.set('revTabela',-1);S.set('revVeiculos',-1)}
@@ -305,7 +307,7 @@ async function desenharAjustes(){
     <div class="folha"><h2>Acesso</h2><div class="mut">${nuvem()?'Ligado ao app do dono.':'Funcionando só neste aparelho.'} Versão ${VERSAO}</div>
       <button class="bt" id="bTrocaCod" style="margin-top:10px">Trocar código de acesso</button>
       <button class="bt" id="bTestarIA" style="margin-top:8px">Testar velocidade da IA</button><div id="testeIA" class="mut" style="white-space:pre-line;margin-top:6px"></div></div>`;
-  $('aNome').onchange=e=>{cfg.func=e.target.value.trim();S.set('cfg',cfg);topo();toast('Nome salvo')};
+  $('aNome').onchange=e=>{cfg.func=e.target.value.trim();S.set('cfg',cfg);topo();toast('Nome salvo');sincronizar()};
   $('bTrocaCod').onclick=()=>pedirEntrada();
   $('bTestarIA').onclick=()=>{reservaCache=null;S.set('modeloOk2','');testarIAs()};
   if($('aAvisos'))$('aAvisos').onchange=async e=>{const c=e.target;c.disabled=true;try{if(c.checked){await ligarAvisos(est.vapid,DISP);toast('Avisos ligados')}else await desligarAvisos()}catch(x){c.checked=false;toast(x.message)}c.disabled=false};

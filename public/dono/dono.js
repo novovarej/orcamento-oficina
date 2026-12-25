@@ -14,7 +14,8 @@ async function sincronizar(){
     $('sinal').textContent='';
     if(atual&&!sujo){const s=est.orcs.find(o=>o.id===atual.id);if(s&&(s.versao!==atual.versao||s.videos!==atual.videos.length||atual.videos.some(v=>v.estado==='recebendo')))await abrirOrc(atual.id,true)}
   }catch(e){
-    if(e.status===401||e.status===403)pedirEntrada('Este código não vale mais.');
+    if(e.status===402)pedirEntrada(e.message+' Toque em Entrar para usar neste.');
+    else if(e.status===401||e.status===403)pedirEntrada('Este código não vale mais.');
     else $('sinal').textContent=e.status===0?'Sem internet':'Servidor indisponível';
   }
 }
@@ -25,7 +26,11 @@ $('fEntrada').onsubmit=async e=>{
   e.preventDefault();const b=e.target.querySelector('button'),codigo=$('entCod').value.trim().toUpperCase();
   b.disabled=true;$('entErro').textContent='';
   try{
-    const r=await api('/ping',{codigo});
+    const r=await api('/ping',{codigo}).catch(async x=>{
+      if(x.status!==402)throw x;
+      if(!await perguntar({titulo:'Usar o app neste aparelho?',texto:'O plano inclui um aparelho do dono. O outro vai sair do app, e nada se perde.',sim:'Usar neste'}))throw x;
+      await api('/trocar-aparelho',{metodo:'POST',codigo});return{papel:'dono'};
+    });
     if(r.papel!=='dono')throw new Error('Este código é da equipe. O app da equipe fica em '+location.host);
     if(codigo!==acesso.codigo)est=null;
     acesso={codigo,nome:$('entNome').value.trim()};S.set('acesso',acesso);$('entrada').hidden=true;await sincronizar();
@@ -162,12 +167,19 @@ $('aba-precos').addEventListener('input',e=>{const k=e.target.closest('[data-k]'
 $('aba-precos').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){tab.splice(+x.closest('[data-k]').dataset.k,1);mudouTab();listarPrecos()}});
 
 /* ---------- Oficina ---------- */
+function celulares(){
+  const l=est.aparelhos||[],ativos=l.filter(a=>a.estado==='ativo').length;
+  const lin=a=>`<tr><td><b>${esc(a.nome||'Sem nome')}</b><div class="mut">${a.estado==='ativo'?'usou '+quando(a.visto):'fora do app'}</div></td><td><button class="bt peq ${a.estado==='ativo'?'per':''}" data-disp="${esc(a.disp)}" data-liberar="${a.estado==='ativo'?'':1}" style="margin-left:auto">${a.estado==='ativo'?'Tirar':'Liberar'}</button></td></tr>`;
+  return `<h3 style="margin-top:20px">Celulares da equipe: ${ativos} de ${est.limite}</h3>${l.length?`<table>${l.map(lin).join('')}</table>`:'<p class="mut" style="margin:4px 0 0">O primeiro funcionário que abrir o link ocupa a vaga.</p>'}
+    ${ativos>=est.limite?'<p class="mut" style="margin:8px 0 0">Todas as vagas estão em uso. Cada celular a mais custa R$ 99 por mês.</p>':''}`;
+}
 const linkEquipe=()=>`${location.origin}/#acesso=${est.oficinaCodigo}-${est.equipe}`;
 async function desenharOficina(){
   const el=$('aba-oficina');if(!est){el.innerHTML='<div class="folha vazio"><b>Sem conexão</b>Abra de novo quando a internet voltar.</div>';return}
   const o=est.oficina,lig=await avisosLigados(),c=(k,t,x='')=>`<label for="f_${k}">${t}</label><input id="f_${k}" data-o="${k}" value="${esc(o[k])}" ${x}>`;
-  el.innerHTML=`<div class="folha"><h2>Equipe</h2><p class="mut" style="margin:0">Mande este link para cada funcionário. Quem abrir já entra no app da equipe e manda os orçamentos para você.</p>
+  el.innerHTML=`<div class="folha"><h2>Equipe</h2><p class="mut" style="margin:0">Mande este link para o funcionário. Quem abrir já entra no app da equipe e manda os orçamentos para você. Cada aparelho ocupa uma vaga.</p>
       <div class="bts dois"><button class="bt pri" id="eMandar">Mandar link</button><button class="bt" id="eCopiar">Copiar link</button></div>
+      ${celulares()}
       <label class="chave"><span>Só sai com a minha autorização<small>Desligado, a equipe pode enviar ao cliente direto</small></span><input type="checkbox" id="eExigir" ${o.exigir?'checked':''}></label>
       <button class="bt per" id="eTrocar" style="margin-top:16px">Trocar o link da equipe</button><p class="mut">Use quando alguém sair da oficina. O link atual para de funcionar em todos os aparelhos.</p></div>
     <div class="folha"><h2>Avisos</h2><label class="chave" style="margin-top:0"><span>Avisar neste aparelho<small>Quando chegar orçamento para autorizar</small></span><input type="checkbox" id="eAvisos" ${lig?'checked':''}></label></div>
@@ -175,10 +187,15 @@ async function desenharOficina(){
       <div class="lado"><div>${c('validade','Validade (dias)','inputmode="numeric"')}</div><div><label for="f_proximo">Próximo número</label><input id="f_proximo" inputmode="numeric" value="${est.proximo}"></div></div>
       <button class="bt pri" style="margin-top:16px">Salvar dados</button></form>
     <div class="folha"><h2>Seu acesso</h2><div class="mut">Você entra como ${esc(quem())}. Versão ${VERSAO}</div><button class="bt" id="eSair" style="margin-top:10px">Sair deste aparelho</button></div>`;
+  el.querySelectorAll('[data-disp]').forEach(b=>b.onclick=()=>ocupar(b,async()=>{
+    const liberar=!!b.dataset.liberar;
+    if(!liberar&&!await perguntar({titulo:'Tirar este celular?',texto:'Ele para de funcionar com a oficina e a vaga fica livre para outro.',sim:'Tirar'}))return;
+    await api('/loja/aparelho',{metodo:'POST',corpo:{disp:b.dataset.disp,liberar}});await sincronizar();desenharOficina();
+  }));
   $('eCopiar').onclick=async()=>toast(await copiarTexto(linkEquipe())?'Link copiado':'Não deu para copiar');
   $('eMandar').onclick=()=>{const t=`Acesso ao app de orçamentos da oficina:\n${linkEquipe()}`;navigator.share?navigator.share({text:t}).catch(()=>{}):window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
   $('eExigir').onchange=async e=>{const x=e.target;x.disabled=true;try{await api('/loja/oficina',{metodo:'PUT',corpo:{exigir:x.checked}});await sincronizar()}catch(y){x.checked=!x.checked;toast(y.message)}x.disabled=false};
-  $('eTrocar').onclick=e=>ocupar(e.currentTarget,async()=>{if(!await perguntar({titulo:'Trocar o link da equipe?',texto:'Todos os funcionários vão precisar abrir o link novo para continuar.',sim:'Trocar'}))return;await api('/loja/novo-codigo',{metodo:'POST'});await sincronizar();toast('Link trocado. Mande o novo para a equipe.')});
+  $('eTrocar').onclick=e=>ocupar(e.currentTarget,async()=>{if(!await perguntar({titulo:'Trocar o link da equipe?',texto:'Todos os funcionários vão precisar abrir o link novo para continuar.',sim:'Trocar'}))return;await api('/loja/novo-codigo',{metodo:'POST'});await sincronizar();desenharOficina();toast('Link trocado. Mande o novo para a equipe.')});
   $('eAvisos').onchange=async e=>{const x=e.target;x.disabled=true;try{if(x.checked){await ligarAvisos(est.vapid,DISP);toast('Avisos ligados')}else await desligarAvisos()}catch(y){x.checked=false;toast(y.message)}x.disabled=false;convite()};
   $('eDados').onsubmit=e=>{e.preventDefault();ocupar(e.target.querySelector('button'),async()=>{const n=parseInt($('f_proximo').value)||0;await api('/loja/oficina',{metodo:'PUT',corpo:{...Object.fromEntries([...el.querySelectorAll('[data-o]')].map(i=>[i.dataset.o,i.value.trim()])),...(n!==est.proximo?{proximo:n}:{})}});await sincronizar();toast('Dados salvos')})};
   $('eSair').onclick=async()=>{if(!await perguntar({titulo:'Sair deste aparelho?',texto:'Para entrar de novo você vai precisar do código do dono.',sim:'Sair'}))return;await desligarAvisos().catch(()=>{});for(const k of['acesso','estado'])localStorage.removeItem(PREFIXO+k);location.reload()};

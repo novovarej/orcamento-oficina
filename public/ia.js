@@ -78,7 +78,7 @@ function urlIA(caminho){
   if(direto())return GOOGLE+caminho+(caminho.includes('?')?'&':'?')+'key='+encodeURIComponent(cfg.key);
   return location.origin+'/api'+caminho;
 }
-const hdr=(h={})=>direto()?h:{...h,'X-Codigo-Oficina':cfg.key};
+const hdr=(h={})=>direto()?h:{...h,'X-Codigo-Oficina':cfg.key,'X-Aparelho':DISP};
 const etapas=[];
 function etapa(t,cls='on'){etapas.forEach(e=>e.cls==='on'&&(e.cls='ok'));etapas.push({t,cls});$('prog').innerHTML=etapas.map(e=>`<div class="${e.cls}">${e.cls==='ok'?'✓':e.cls==='err'?'✗':'…'} ${esc(e.t)}</div>`).join('')}
 function etapaTxt(t){const e=etapas[etapas.length-1];if(!e)return etapa(t);e.t=t;$('prog').innerHTML=etapas.map(x=>`<div class="${x.cls}">${x.cls==='ok'?'✓':x.cls==='err'?'✗':'…'} ${esc(x.t)}</div>`).join('')}
