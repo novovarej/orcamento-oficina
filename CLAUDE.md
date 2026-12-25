@@ -16,6 +16,9 @@ Produto que o Tiago (Novo Varejo) pretende vender para oficinas de Botucatu e re
 - O dono vê os aparelhos na aba Oficina e pode tirar ou liberar. Se trocar de celular, entra com o código e o anterior sai.
 - O código antigo (`OFICINAS`) fica fora do limite, porque só usa a IA no aparelho. Desligar quando a equipe do piloto estiver no link novo.
 
+## Prévia dos pull requests
+- O Cloudflare roda `wrangler preview` em cada PR. Exige o bloco `previews` no `wrangler.jsonc`; sem ele a checagem falha (foi o que houve no PR 1). Os dados da prévia são separados da produção. A IA não responde na prévia, porque o segredo `GEMINI_KEY` não vai junto.
+
 ## Dois apps: equipe e dono (v2.0, 25/12/2026)
 - Pedido do Tiago: visual mais bonito e completo, e um app para o dono receber os orçamentos da equipe e autorizar ou enviar ao cliente.
 - **Equipe** em `/` (`index.html`, `equipe.js`, `ia.js`); **dono** em `/dono/` (`dono/index.html`, `dono/dono.js`), com ícone, manifest e service worker próprios. Comum aos dois: `comum.css` e `comum.js` (editor do orçamento, mensagem do WhatsApp, planilha, vídeos, avisos). Fontes Barlow em `fontes/`.
