@@ -5,9 +5,16 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "observability": { "enabled": true },
+  // Dados de cada oficina (orçamentos, vídeos, tabela): criados sozinhos no primeiro deploy
+  "durable_objects": { "bindings": [{ "name": "LOJA", "class_name": "Loja" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Loja"] }],
   "vars": {
-    // Códigos de acesso das oficinas: "CÓDIGO": "Nome da oficina". Pode editar no painel do Cloudflare.
-    "OFICINAS": "{\"PILOTO-GVG4W\":\"Oficina piloto\"}"
+    // Oficinas: "CÓDIGO": "Nome da oficina".
+    "OFICINAS": "{\"PILOTO-GVG4W\":\"Oficina piloto\"}",
+    // Código do dono de cada oficina, só o SHA-256 (o repositório é público). Para criar: node scripts/novo-dono.mjs PILOTO-GVG4W
+    "DONOS": "{\"PILOTO-GVG4W\":\"184a8dca6910d1e3bbcaa22525ba876cc23f8df340ce873f34f3b036d2530c8e\"}",
+    // Espaço para vídeos por oficina, em MB. O plano gratuito aceita até 1 GB por oficina e 5 GB no total.
+    "LIMITE_VIDEOS_MB": "800"
   }
   // A chave do Gemini NÃO fica aqui: cadastre no painel como segredo com o nome GEMINI_KEY.
 }
