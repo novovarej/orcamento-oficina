@@ -13,6 +13,9 @@
     "OFICINAS": "{\"PILOTO-GVG4W\":\"Oficina piloto\"}",
     // Código do dono de cada oficina, só o SHA-256 (o repositório é público). Para criar: node scripts/novo-dono.mjs PILOTO-GVG4W
     "DONOS": "{\"PILOTO-GVG4W\":\"184a8dca6910d1e3bbcaa22525ba876cc23f8df340ce873f34f3b036d2530c8e\"}",
+    // Celulares extras de funcionário contratados (R$ 99/mês cada). O plano de entrada já dá 1 do dono e 1 da equipe.
+    // Ex.: "{\"PILOTO-GVG4W\":1}" libera 2 celulares da equipe.
+    "EXTRAS": "{}",
     // Espaço para vídeos por oficina, em MB. O plano gratuito aceita até 1 GB por oficina e 5 GB no total.
     "LIMITE_VIDEOS_MB": "800"
   }

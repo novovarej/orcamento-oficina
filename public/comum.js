@@ -1,5 +1,5 @@
 /* Peças usadas pelos dois apps: o da equipe (/) e o do dono (/dono/) */
-const VERSAO='2.0';
+const VERSAO='2.1';
 const $=id=>document.getElementById(id);
 const S={get(k,d){try{const v=localStorage.getItem(PREFIXO+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(PREFIXO+k,JSON.stringify(v))}catch(e){toast('Memória cheia no aparelho')}}};
 const brl=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -50,7 +50,7 @@ class ErroApi extends Error{constructor(msg,status){super(msg);this.status=statu
 async function api(caminho,{metodo='GET',corpo,bruto,codigo=CODIGO(),ms=30000}={}){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
   try{
-    const r=await fetch(location.origin+'/api'+caminho,{method:metodo,signal:c.signal,headers:{'X-Codigo-Oficina':codigo,...(corpo?{'Content-Type':'application/json'}:{})},body:bruto||(corpo?JSON.stringify(corpo):undefined)});
+    const r=await fetch(location.origin+'/api'+caminho,{method:metodo,signal:c.signal,headers:{'X-Codigo-Oficina':codigo,'X-Aparelho':DISP,'X-Aparelho-Nome':encodeURIComponent(quem()),...(corpo?{'Content-Type':'application/json'}:{})},body:bruto||(corpo?JSON.stringify(corpo):undefined)});
     if(!r.ok){const j=await r.json().catch(()=>null);throw new ErroApi((j&&j.error&&j.error.message)||'O servidor não respondeu direito.',r.status)}
     return (r.headers.get('content-type')||'').includes('json')?await r.json():r;
   }catch(e){if(e instanceof ErroApi)throw e;throw new ErroApi('Sem internet ou conexão instável.',0)}

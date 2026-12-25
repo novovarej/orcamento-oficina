@@ -24,6 +24,13 @@ function lista(txt) {
 async function sha256(t) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
+/* Celulares de funcionário que a oficina pode usar: 1 do plano de entrada + os extras contratados (variável EXTRAS) */
+const limiteEquipe = (env, oficina) => 1 + Math.max(0, Math.floor(Number(lista(env.EXTRAS)[oficina]) || 0));
+const AVISO_LIMITE = {
+  equipe: 'O plano da oficina já está usando todos os celulares da equipe. Peça ao dono para liberar este aparelho.',
+  dono: 'O app do dono está aberto em outro aparelho.',
+  fora: 'O dono tirou este aparelho da lista da oficina. Peça para liberar de novo.',
+};
 const lojaDe = (env, oficina) => env.LOJA.get(env.LOJA.idFromName(oficina));
 
 /* Quem está chamando: {oficina, nome, papel: 'dono' | 'equipe' | 'antigo'} ou null */
@@ -76,6 +83,17 @@ export default {
     if (!quem) return erro(401, 'Código de acesso inválido. Peça um novo ao dono da oficina.');
 
     const caminho = url.pathname.slice(4); // tira o "/api"
+
+    // Cada oficina usa só os aparelhos do plano dela (o código antigo não passa por aqui)
+    const aparelho = (req.headers.get('x-aparelho') || '').replace(/[^\w-]/g, '').slice(0, 40);
+    if (quem.papel !== 'antigo' && (aparelho || caminho !== '/ping')) {
+      if (!aparelho) return erro(428, 'O app foi atualizado. Feche e abra de novo.');
+      let nome = ''; try { nome = decodeURIComponent(req.headers.get('x-aparelho-nome') || ''); } catch {}
+      const trocar = quem.papel === 'dono' && req.method === 'POST' && caminho === '/trocar-aparelho';
+      const r = await lojaDe(env, quem.oficina).entrar(quem.papel, aparelho, nome, limiteEquipe(env, quem.oficina), trocar);
+      if (r !== 'ok') return erro(402, r === 'fora' ? AVISO_LIMITE.fora : AVISO_LIMITE[quem.papel]);
+      if (trocar) return json({ ok: true });
+    }
 
     // Teste do código (tela de entrada)
     if (caminho === '/ping') return json({ ok: true, oficina: quem.nome, papel: quem.papel });
