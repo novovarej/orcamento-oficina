@@ -12,7 +12,7 @@ Produto que o Tiago (Novo Varejo) pretende vender para oficinas de Botucatu e re
 ## Plano de entrada: limite de aparelhos (v2.1, 25/12/2026)
 - Regra do Tiago: a versão de entrada atende 2 celulares (1 do dono, 1 de funcionário); cada celular de funcionário a mais custa R$ 99/mês. Integração com ERP é outra versão, para depois.
 - Cada navegador tem um id (`orv_disp`/`ord_disp`), mandado em `X-Aparelho`. `Loja.entrar()` ocupa a vaga livre sozinho; sem vaga responde 402. Computador também conta como aparelho.
-- Extras contratados: `EXTRAS` no `wrangler.jsonc` (`{"CODIGO":1}` = 2 da equipe).
+- Extras contratados: `EXTRAS` no `wrangler.jsonc` (`{"CODIGO":1}` = 2 da equipe).  A piloto está com 2 extras (3 da equipe) para o Tiago testar.
 - O dono vê os aparelhos na aba Oficina e pode tirar ou liberar. Se trocar de celular, entra com o código e o anterior sai.
 - O código antigo (`OFICINAS`) fica fora do limite, porque só usa a IA no aparelho. Desligar quando a equipe do piloto estiver no link novo.
 
