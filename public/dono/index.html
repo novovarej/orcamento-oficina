@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C2128">
+<title>Orçamento Rápido: dono</title>
+<link rel="manifest" href="/dono/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/dono/icon-192.png">
+<link rel="apple-touch-icon" href="/dono/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Dono">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/comum.css">
+</head>
+<body>
+<header class="topo"><img src="/dono/icon-192.png" alt=""><div class="cresce"><h1 id="topoNome">Orçamento Rápido</h1><p>App do dono</p></div><span class="sinal" id="sinal" role="status"></span></header>
+<main>
+  <div class="duas" id="duas">
+    <section class="tela">
+      <div id="convite"></div>
+      <div class="busca"><input id="busca" type="search" placeholder="Placa, cliente ou funcionário" aria-label="Buscar orçamento"></div>
+      <div class="filtros" id="filtros"></div>
+      <div id="lista"></div>
+    </section>
+    <section class="tela" id="orc"></section>
+  </div>
+  <section class="tela" id="aba-resumo" hidden></section>
+  <section class="tela" id="aba-precos" hidden></section>
+  <section class="tela" id="aba-oficina" hidden></section>
+</main>
+<nav class="nav" id="nav"></nav>
+<div class="entrada" id="entrada" hidden><form id="fEntrada">
+  <img src="/dono/icon-192.png" alt=""><h1>App do dono</h1>
+  <p>Receba os orçamentos da equipe, confira e envie ao cliente.</p>
+  <div id="entCodCx"><label for="entCod">Código do dono</label><input id="entCod" autocomplete="off" autocapitalize="characters" placeholder="DONO-XXXX-XXXX-XXXX-XXXX" required></div>
+  <label for="entNome">Seu nome</label><input id="entNome" autocomplete="given-name" maxlength="40" required>
+  <div class="falhou" id="entErro" role="alert"></div>
+  <button class="bt pri">Entrar</button>
+</form></div>
+<div id="toast" role="status" popover="manual"></div>
+<script>const PREFIXO='ord_';</script>
+<script src="/comum.js"></script>
+<script src="/dono/dono.js"></script>
+</body>
+</html>

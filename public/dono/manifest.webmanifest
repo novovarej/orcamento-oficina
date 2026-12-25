@@ -1,0 +1,17 @@
+{
+  "id": "/dono/",
+  "name": "Orçamento Rápido: dono",
+  "short_name": "Dono",
+  "description": "Receba, autorize e envie os orçamentos da oficina.",
+  "lang": "pt-BR",
+  "start_url": "/dono/",
+  "scope": "/dono/",
+  "display": "standalone",
+  "background_color": "#1C2128",
+  "theme_color": "#1C2128",
+  "icons": [
+    {"src": "/dono/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/dono/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/dono/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

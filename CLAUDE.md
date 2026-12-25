@@ -9,7 +9,21 @@ Produto que o Tiago (Novo Varejo) pretende vender para oficinas de Botucatu e re
 - O orçamento chega ao cliente pelo **WhatsApp**.
 - Quem usa é o **funcionário do balcão**, no computador.
 
-## Como está hoje (v0.2 — orçamento por vídeo, 16/11/2026)
+## Dois apps: equipe e dono (v2.0, 25/12/2026)
+- Pedido do Tiago: visual mais bonito e completo, e um app para o dono receber os orçamentos da equipe e autorizar ou enviar ao cliente.
+- **Equipe** em `/` (`index.html`, `equipe.js`, `ia.js`); **dono** em `/dono/` (`dono/index.html`, `dono/dono.js`), com ícone, manifest e service worker próprios. Comum aos dois: `comum.css` e `comum.js` (editor do orçamento, mensagem do WhatsApp, planilha, vídeos, avisos). Fontes Barlow em `fontes/`.
+- **Situações**: aguardando → autorizado → enviado → aprovado/recusado; o dono pode devolver com recado. Se a equipe altera um autorizado, volta a aguardar. O servidor confere tudo (inclusive a `versao`, para o dono não autorizar algo que mudou depois que abriu). O dono pode desligar "Só sai com a minha autorização".
+- **Dados no servidor**: `src/loja.js`, um Durable Object com SQLite por oficina (orçamentos, histórico, vídeos, tabela, veículos, avisos). Criado sozinho no deploy pela `migrations` do `wrangler.jsonc`. Não apagar nem renomear a migration `v1`.
+- **Acesso**: o repositório é PÚBLICO. Código do dono: só o SHA-256 em `DONOS` (criar com `node scripts/novo-dono.mjs CODIGO`). Código da equipe: `CODIGO-DA-OFICINA-XXXX-XXXX`, sorteado no servidor e trocado pelo dono na aba Oficina. Código antigo (`OFICINAS`) só usa a IA, não abre dados. Nunca gravar códigos reais no repositório.
+- Celular com código antigo continua funcionando só no aparelho (modo "local"). Ao abrir o link da equipe, tabela, dados da oficina e veículos sobem se o servidor ainda não tiver. Orçamentos antigos ficam só no aparelho.
+- **Vídeos**: ficam no IndexedDB do celular e sobem em partes de 1 MB, continuando de onde pararam. Limite de 200 MB por vídeo. `LIMITE_VIDEOS_MB` (800) por oficina: ao encher, apaga os mais antigos. Plano gratuito do Cloudflare: 1 GB por oficina, 5 GB no total. Para mais oficinas, plano pago ou R2.
+- **Avisos** (Web Push sem conteúdo, `src/push.js`): chaves VAPID criadas por oficina. Falta conferir num celular de verdade. No iPhone só funciona com o app na Tela de Início.
+- Quem manda na tabela de preços é o dono; preço de orçamento autorizado ou enviado entra nela sozinho.
+- Testado com `wrangler dev` + Google simulado + Playwright (fluxo completo, modo antigo, vídeo de 30 MB).
+
+As seções abaixo contam a história das versões 0.x e 1.x; onde divergirem desta, vale esta.
+
+## Como era na v0.2 (orçamento por vídeo, 16/11/2026)
 - Decisão do Tiago: fluxo simples, **só vídeo + WhatsApp**. Cliente e veículo são cadastrados antes; o mecânico grava o vídeo falando o diagnóstico; a IA monta o orçamento.
 - `public/index.html` único (HTML + CSS + JS puro), feito para o **celular**.
 - IA: Google Gemini (REST `generateContent`, modelo configurável, padrão `gemini-4-hydrogen` (desde v0.9)), chamada direto do navegador com a chave da oficina (guardada em localStorage). Vídeo até 14 MB vai inline; acima disso, File API resumable.
@@ -102,5 +116,5 @@ Produto que o Tiago (Novo Varejo) pretende vender para oficinas de Botucatu e re
 
 ## Próximas ideias
 - Importar peças/preços do sistema da oficina (planilha exportada).
-- Dados na nuvem para usar em mais de um computador e no celular.
-- Status do orçamento (enviado, aprovado, recusado) e lembrete de follow-up.
+- Lembrete de follow-up para orçamento enviado sem resposta.
+- Página para o cliente ver os vídeos e aprovar pelo link, sem depender de anexar vídeo no WhatsApp.
